@@ -73,10 +73,13 @@ app.get('/api/public/pages', (request, response) => {
   if (slug === 'home') return response.json(homeCollection)
   if (slug === 'services') return response.json(Object.values(servicesCollection))
   if (servicesCollection[slug]) return response.json(servicesCollection[slug])
-  return response.json({
-    home: homeCollection,
-    services: Object.values(servicesCollection),
-  })
+  if (!slug) {
+    return response.json({
+      home: homeCollection,
+      services: Object.values(servicesCollection),
+    })
+  }
+  return response.status(404).json({ error: 'Page not found.' })
 })
 
 app.post('/api/public/enquiries', (request, response) => {
@@ -107,6 +110,14 @@ if (existsSync(dist)) {
   app.use(express.static(dist))
   app.use((_request, response) => response.sendFile(path.join(dist, 'index.html')))
 }
+
+app.use((error, _request, response, _next) => {
+  if (error instanceof SyntaxError && error.status === 400 && 'body' in error) {
+    return response.status(400).json({ error: 'Request body must contain valid JSON.' })
+  }
+  console.error(error)
+  return response.status(500).json({ error: 'Unable to process the request.' })
+})
 
 const port = Number(process.env.PORT) || 3000
 app.listen(port, () => {
