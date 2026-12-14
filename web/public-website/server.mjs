@@ -1,4 +1,6 @@
+import 'dotenv/config'
 import express from 'express'
+import nodemailer from 'nodemailer'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -8,6 +10,98 @@ const root = path.dirname(fileURLToPath(import.meta.url))
 const dist = path.join(root, 'dist')
 
 app.use(express.json())
+
+const smtpHost = process.env.SMTP_HOST ?? 'smtp.gmail.com'
+const smtpPort = Number(process.env.SMTP_PORT) || 465
+const smtpSecure = (process.env.SMTP_SECURE ?? 'true').toLowerCase() !== 'false'
+const smtpUser = process.env.SMTP_USER?.trim()
+const smtpPass = process.env.SMTP_PASS?.trim()
+const senderEmail = process.env.SMTP_FROM_EMAIL?.trim() || smtpUser
+const senderName = process.env.SMTP_FROM_NAME?.trim() || 'SunNext'
+const enquiryRecipient = process.env.ENQUIRY_TO_EMAIL?.trim()
+const emailTransport = process.env.EMAIL_TRANSPORT?.trim().toLowerCase() || 'smtp'
+
+const emailConfigured = Boolean(smtpUser && smtpPass && senderEmail && enquiryRecipient)
+
+const transporter = nodemailer.createTransport(
+  emailTransport === 'json'
+    ? { jsonTransport: true }
+    : {
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpSecure,
+        auth: {
+          user: smtpUser,
+          pass: smtpPass,
+        },
+      },
+)
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;')
+}
+
+function buildInquiryEmail({ name, email, phone, service, message }) {
+  const safeName = escapeHtml(name)
+  const safeEmail = escapeHtml(email)
+  const safePhone = escapeHtml(phone || 'Not provided')
+  const safeService = escapeHtml(service)
+  const safeMessage = escapeHtml(message || 'No message provided')
+
+  return {
+    subject: `New SunNext enquiry from ${name}`,
+    text: [
+      'A new SunNext enquiry was submitted.',
+      '',
+      `Name: ${name}`,
+      `Email: ${email}`,
+      `Phone: ${phone || 'Not provided'}`,
+      `Service: ${service}`,
+      `Message: ${message || 'No message provided'}`,
+    ].join('\n'),
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:620px;color:#12362b">
+        <h2 style="margin-bottom:20px">New SunNext enquiry</h2>
+        <table style="width:100%;border-collapse:collapse">
+          <tr><td style="padding:10px;border-bottom:1px solid #dbe5df"><strong>Name</strong></td><td style="padding:10px;border-bottom:1px solid #dbe5df">${safeName}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #dbe5df"><strong>Email</strong></td><td style="padding:10px;border-bottom:1px solid #dbe5df">${safeEmail}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #dbe5df"><strong>Phone</strong></td><td style="padding:10px;border-bottom:1px solid #dbe5df">${safePhone}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #dbe5df"><strong>Service</strong></td><td style="padding:10px;border-bottom:1px solid #dbe5df">${safeService}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #dbe5df"><strong>Message</strong></td><td style="padding:10px;border-bottom:1px solid #dbe5df">${safeMessage}</td></tr>
+        </table>
+      </div>
+    `,
+  }
+}
+
+async function sendInquiryEmails(inquiry) {
+  const email = buildInquiryEmail(inquiry)
+  await transporter.sendMail({
+    from: { name: senderName, address: senderEmail },
+    to: enquiryRecipient,
+    replyTo: { name: inquiry.name, address: inquiry.email },
+    subject: email.subject,
+    text: email.text,
+    html: email.html,
+  })
+
+  try {
+    await transporter.sendMail({
+      from: { name: senderName, address: senderEmail },
+      to: inquiry.email,
+      subject: 'We received your SunNext enquiry',
+      text: `Hi ${inquiry.name},\n\nThanks for contacting SunNext. We received your enquiry and an adviser will contact you shortly.\n\nSunNext`,
+      html: `<p>Hi ${escapeHtml(inquiry.name)},</p><p>Thanks for contacting SunNext. We received your enquiry and an adviser will contact you shortly.</p><p><strong>SunNext</strong></p>`,
+    })
+  } catch (error) {
+    console.error('Inquiry notification sent, but acknowledgement email failed:', error)
+  }
+}
 
 const homeCollection = {
   slug: 'home',
@@ -82,7 +176,7 @@ app.get('/api/public/pages', (request, response) => {
   return response.status(404).json({ error: 'Page not found.' })
 })
 
-app.post('/api/public/enquiries', (request, response) => {
+app.post('/api/public/enquiries', async (request, response) => {
   const { name, email, phone, service, message } = request.body ?? {}
   if (typeof name !== 'string' || name.trim().length < 2) {
     return response.status(400).json({ error: 'Please enter your name.' })
@@ -100,10 +194,30 @@ app.post('/api/public/enquiries', (request, response) => {
     return response.status(400).json({ error: 'Message must be text.' })
   }
 
-  return response.status(201).json({
-    success: true,
-    message: 'Thanks! A SunNext adviser will contact you shortly.',
-  })
+  if (!emailConfigured && emailTransport !== 'json') {
+    return response.status(503).json({
+      error: 'Email service is not configured. Please contact SunNext directly.',
+    })
+  }
+
+  try {
+    await sendInquiryEmails({
+      name: name.trim(),
+      email: email.trim(),
+      phone: typeof phone === 'string' ? phone.trim() : '',
+      service: service.trim(),
+      message: typeof message === 'string' ? message.trim() : '',
+    })
+    return response.status(201).json({
+      success: true,
+      message: 'Thanks! A SunNext adviser will contact you shortly.',
+    })
+  } catch (error) {
+    console.error('Unable to send enquiry email:', error)
+    return response.status(502).json({
+      error: 'We could not send your enquiry. Please try again shortly.',
+    })
+  }
 })
 
 if (existsSync(dist)) {
