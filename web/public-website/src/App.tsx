@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
 import {
   Button,
   Dialog,
@@ -89,6 +89,26 @@ function App() {
   }, [route])
 
   useEffect(() => {
+    if (!page) return
+
+    const elements = document.querySelectorAll<HTMLElement>('[data-reveal]')
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible')
+            observer.unobserve(entry.target)
+          }
+        })
+      },
+      { threshold: 0.12 },
+    )
+
+    elements.forEach((element) => observer.observe(element))
+    return () => observer.disconnect()
+  }, [page, route])
+
+  useEffect(() => {
     if (!page?.offer) return
     const timer = window.setTimeout(() => setOfferOpen(true), 30_000)
     return () => window.clearTimeout(timer)
@@ -156,30 +176,53 @@ function App() {
         )}
         {!loading && !error && page && (
           <>
-            <section className="hero-section">
-              <div>
+            <section className="hero-section" data-reveal>
+              <div className="hero-copy">
+                <div className="hero-kicker"><span /> Designed around your life</div>
                 <p className="eyebrow">{page.eyebrow}</p>
                 <h1>{page.title}</h1>
                 <p className="hero-intro">{page.intro}</p>
-                <Button onClick={() => document.querySelector('#enquiry')?.scrollIntoView({ behavior: 'smooth' })}>
-                  Get a free assessment
-                </Button>
+                <div className="hero-actions">
+                  <Button onClick={() => document.querySelector('#enquiry')?.scrollIntoView({ behavior: 'smooth' })}>
+                    Get a free assessment <span aria-hidden="true">→</span>
+                  </Button>
+                  <a className="text-link" href="#services">Explore solutions <span aria-hidden="true">↘</span></a>
+                </div>
+                <div className="hero-proof" aria-label="SunNext benefits">
+                  <span><strong>01</strong> Tailored system design</span>
+                  <span><strong>02</strong> End-to-end support</span>
+                </div>
               </div>
               <div className="hero-visual" aria-label="Clean energy illustration">
-                <span>☀</span>
-                <span>⌁</span>
+                <div className="orbit orbit-one" />
+                <div className="orbit orbit-two" />
+                <div className="energy-core">
+                  <span className="energy-sun">☀</span>
+                  <span className="energy-label">Clean energy<br /><strong>in motion</strong></span>
+                </div>
+                <span className="orbit-dot dot-one" />
+                <span className="orbit-dot dot-two" />
+                <div className="visual-chip chip-one"><span>+</span> Smart control</div>
+                <div className="visual-chip chip-two"><span>↗</span> Lower energy cost</div>
               </div>
             </section>
 
             {page.benefits && (
-              <section className="section">
-                <p className="eyebrow">Why SunNext</p>
-                <h2>One plan. More control over your energy.</h2>
+              <section className="section" data-reveal>
+                <div className="section-heading">
+                  <div>
+                    <p className="eyebrow">Why SunNext</p>
+                    <h2>One plan. More control over your energy.</h2>
+                  </div>
+                  <p>From first conversation to final handover, every detail is designed around the way you live and use energy.</p>
+                </div>
                 <div className="card-grid">
-                  {page.benefits.map(([title, text]) => (
-                    <article className="card" key={title}>
+                  {page.benefits.map(([title, text], index) => (
+                    <article className="card" key={title} data-reveal style={{ '--delay': `${index * 90}ms` } as CSSProperties}>
+                      <div className="card-number">0{index + 1}</div>
                       <h3>{title}</h3>
                       <p>{text}</p>
+                      <span className="card-arrow" aria-hidden="true">↗</span>
                     </article>
                   ))}
                 </div>
@@ -187,19 +230,28 @@ function App() {
             )}
 
             {page.features && (
-              <section className="section">
+              <section className="section feature-section" data-reveal>
                 <p className="eyebrow">Included</p>
                 <h2>Built around your goals</h2>
                 <div className="feature-list">
-                  {page.features.map((feature) => <p key={feature}>✓ {feature}</p>)}
+                  {page.features.map((feature, index) => (
+                    <p key={feature} data-reveal style={{ '--delay': `${index * 90}ms` } as CSSProperties}>
+                      <span>0{index + 1}</span>{feature}
+                    </p>
+                  ))}
                 </div>
               </section>
             )}
 
             {route === 'home' && (
-              <section className="section">
-                <p className="eyebrow">Our services</p>
-                <h2>Choose the energy upgrade that fits your life</h2>
+              <section className="section" id="services" data-reveal>
+                <div className="section-heading">
+                  <div>
+                    <p className="eyebrow">Our services</p>
+                    <h2>Choose the energy upgrade that fits your life</h2>
+                  </div>
+                  <p>Simple, connected solutions that grow with your home or business.</p>
+                </div>
                 <Table
                   caption="SunNext service overview"
                   columns={['Service', 'Best for', 'Next step']}
@@ -212,11 +264,12 @@ function App() {
               </section>
             )}
 
-            <section className="section enquiry-section" id="enquiry">
+            <section className="section enquiry-section" id="enquiry" data-reveal>
               <div>
                 <p className="eyebrow">Talk to an adviser</p>
                 <h2>Plan your next energy upgrade</h2>
                 <p>Tell us what you need. Required fields are marked with *.</p>
+                <div className="enquiry-note"><span>✦</span> No pressure. Just clear advice.</div>
               </div>
               <form onSubmit={submitEnquiry}>
                 <Input
