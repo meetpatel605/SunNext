@@ -13,16 +13,18 @@
   },
   "dependencies": {
     "@sunnext/shared-ui": "file:../shared-ui",
+    "dotenv": "^17.2.3",
     "express": "^5.1.0",
+    "nodemailer": "^10.6.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.55.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
-    "@playwright/test": "^1.55.0",
     "concurrently": "^9.2.1",
     "oxlint": "^1.94.0",
     "typescript": "~7.0.2",
