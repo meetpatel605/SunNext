@@ -1,32 +1,42 @@
-# React + TypeScript + Vite
+# SunNext public website
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The public website is an Angular standalone application. The Express API serves its production build, stores enquiries in MongoDB, and sends inquiry notifications through SMTP.
 
-Currently, two official plugins are available:
+## Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js supported by the Angular CLI in `client/package.json`
+- npm
+- MongoDB running locally, or a MongoDB Atlas connection URI
 
-## React Compiler
+## Install and run
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+From `web`, install all workspace dependencies:
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+npm install
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Copy `.env.example` to `.env` in `web/public-website` and configure SMTP values if enquiry emails are required. The default MongoDB URI is `mongodb://127.0.0.1:27017/sunnext`.
+
+Run Angular and the Express API together in development:
+
+```powershell
+npm run dev
+```
+
+The Angular dev server runs on port 4200 and proxies `/api` requests to Express on port 3000.
+
+Build and run the production app:
+
+```powershell
+npm run build
+npm start
+```
+
+Production runs on port 3000. `GET /api/health` reports whether MongoDB is connected.
+
+## Shared UI and tests
+
+Reusable standalone Angular components, API/JWT services and the login guard are in `web/shared-ui`.
+
+From `web`, run `npm test` for desktop, iPhone and Android-browser Playwright coverage. The Playwright server uses a test SMTP transport and does not write enquiries to the database.

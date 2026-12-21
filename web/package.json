@@ -1,0 +1,26 @@
+{
+  "name": "sunnext-web",
+  "private": true,
+  "workspaces": [
+    "public-website",
+    "shared-ui"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @sunnext/public-website",
+    "start": "npm run start --workspace @sunnext/public-website",
+    "build": "npm run build --workspace @sunnext/public-website",
+    "test": "npm run test --workspace @sunnext/public-website",
+    "lint": "npm run lint --workspace @sunnext/public-website"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "mongoose": "^9.1.1",
+    "nodemailer": "^10.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "concurrently": "^9.2.1",
+    "oxlint": "^1.94.0"
+  }
+}
