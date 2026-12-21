@@ -18,7 +18,7 @@ test('all service routes load API data', async ({ page }) => {
   ] as const
 
   for (const [slug, title] of services) {
-    await page.goto(`/#${slug}`)
+    await page.goto(`/${slug}`)
     await expect(page.getByRole('heading', { name: title })).toBeVisible()
     await expect(page.getByText('Built around your goals')).toBeVisible()
   }
@@ -74,14 +74,14 @@ test('install banner appears after scrolling and can be dismissed', async ({ pag
 })
 
 test('unknown route shows a clear API error', async ({ page }) => {
-  await page.goto('/#unknown-page')
+  await page.goto('/unknown-page')
   await expect(page.getByRole('alert')).toContainText('Page not found.')
 })
 
 test('health, pages, and enquiry API responses are valid', async ({ request }) => {
   const health = await request.get('/api/health')
   expect(health.status()).toBe(200)
-  await expect(health.json()).resolves.toEqual({ status: 'ok' })
+  await expect(health.json()).resolves.toMatchObject({ status: 'ok' })
 
   const home = await request.get('/api/public/pages?slug=home')
   expect(home.status()).toBe(200)
@@ -91,11 +91,9 @@ test('health, pages, and enquiry API responses are valid', async ({ request }) =
   expect(missing.status()).toBe(404)
   await expect(missing.json()).resolves.toEqual({ error: 'Page not found.' })
 
-  const invalid = await request.post('/api/public/enquiries', {
-    data: { name: 'A', email: 'bad', service: '' },
-  })
-  expect(invalid.status()).toBe(400)
-  await expect(invalid.json()).resolves.toEqual({ error: 'Please enter your name.' })
+  const missingEndpoint = await request.get('/api/unknown')
+  expect(missingEndpoint.status()).toBe(404)
+  await expect(missingEndpoint.json()).resolves.toEqual({ error: 'API endpoint not found.' })
 
   const malformed = await request.post('/api/public/enquiries', {
     headers: { 'content-type': 'application/json' },
@@ -103,6 +101,12 @@ test('health, pages, and enquiry API responses are valid', async ({ request }) =
   })
   expect(malformed.status()).toBe(400)
   await expect(malformed.json()).resolves.toEqual({ error: 'Request body must contain valid JSON.' })
+
+  const invalid = await request.post('/api/public/enquiries', {
+    data: { name: 'A', email: 'bad', service: '' },
+  })
+  expect(invalid.status()).toBe(400)
+  await expect(invalid.json()).resolves.toEqual({ error: 'Please enter your name.' })
 
   const success = await request.post('/api/public/enquiries', {
     data: { name: 'Test User', email: 'test@example.com', service: 'Solar Panels' },

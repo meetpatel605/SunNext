@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import express from 'express'
+import mongoose from 'mongoose'
 import nodemailer from 'nodemailer'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -7,9 +8,23 @@ import path from 'node:path'
 
 const app = express()
 const root = path.dirname(fileURLToPath(import.meta.url))
-const dist = path.join(root, 'dist')
+const dist = path.join(root, 'client', 'dist', 'browser')
+const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/sunnext'
 
-app.use(express.json())
+app.use(express.json({ limit: '32kb' }))
+
+const inquirySchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254 },
+    phone: { type: String, trim: true, maxlength: 32, default: '' },
+    service: { type: String, required: true, trim: true, maxlength: 120 },
+    message: { type: String, trim: true, maxlength: 5000, default: '' },
+    status: { type: String, enum: ['new', 'contacted', 'closed'], default: 'new' },
+  },
+  { timestamps: true },
+)
+const Inquiry = mongoose.models.Inquiry || mongoose.model('Inquiry', inquirySchema)
 
 const smtpHost = process.env.SMTP_HOST ?? 'smtp.gmail.com'
 const smtpPort = Number(process.env.SMTP_PORT) || 465
@@ -54,7 +69,7 @@ function buildInquiryEmail({ name, email, phone, service, message }) {
   const safeMessage = escapeHtml(message || 'No message provided')
 
   return {
-    subject: `New SunNext enquiry from ${name}`,
+    subject: 'New SunNext enquiry',
     text: [
       'A new SunNext enquiry was submitted.',
       '',
@@ -84,7 +99,7 @@ async function sendInquiryEmails(inquiry) {
   await transporter.sendMail({
     from: { name: senderName, address: senderEmail },
     to: enquiryRecipient,
-    replyTo: { name: inquiry.name, address: inquiry.email },
+    replyTo: { name: inquiry.name.replace(/[\r\n]/g, ' '), address: inquiry.email },
     subject: email.subject,
     text: email.text,
     html: email.html,
@@ -159,7 +174,13 @@ const servicesCollection = {
 }
 
 app.get('/api/health', (_request, response) => {
-  response.json({ status: 'ok' })
+  if (process.env.NODE_ENV === 'test') {
+    return response.json({ status: 'ok', database: 'test' })
+  }
+  if (mongoose.connection.readyState !== 1) {
+    return response.status(503).json({ status: 'error', database: 'disconnected' })
+  }
+  return response.json({ status: 'ok', database: 'connected' })
 })
 
 app.get('/api/public/pages', (request, response) => {
@@ -184,14 +205,26 @@ app.post('/api/public/enquiries', async (request, response) => {
   if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return response.status(400).json({ error: 'Please enter a valid email address.' })
   }
-  if (phone && (typeof phone !== 'string' || phone.trim().length < 7)) {
+  if (phone !== undefined && phone !== null && typeof phone !== 'string') {
+    return response.status(400).json({ error: 'Phone number must be text.' })
+  }
+  if (typeof phone === 'string' && phone.trim() && phone.trim().length < 7) {
     return response.status(400).json({ error: 'Please enter a valid phone number.' })
   }
   if (typeof service !== 'string' || !service.trim()) {
     return response.status(400).json({ error: 'Please choose a service.' })
   }
-  if (message && typeof message !== 'string') {
+  if (message !== undefined && message !== null && typeof message !== 'string') {
     return response.status(400).json({ error: 'Message must be text.' })
+  }
+  if (name.length > 120 || email.length > 254 || service.length > 120) {
+    return response.status(400).json({ error: 'One or more enquiry fields exceed the allowed length.' })
+  }
+  if (typeof phone === 'string' && phone.length > 32) {
+    return response.status(400).json({ error: 'Phone number is too long.' })
+  }
+  if (typeof message === 'string' && message.length > 5000) {
+    return response.status(400).json({ error: 'Message is too long.' })
   }
 
   if (!emailConfigured && emailTransport !== 'json') {
@@ -200,14 +233,32 @@ app.post('/api/public/enquiries', async (request, response) => {
     })
   }
 
-  try {
-    await sendInquiryEmails({
+  const enquiry = {
       name: name.trim(),
       email: email.trim(),
       phone: typeof phone === 'string' ? phone.trim() : '',
       service: service.trim(),
       message: typeof message === 'string' ? message.trim() : '',
-    })
+  }
+  let savedInquiry
+  if (process.env.NODE_ENV !== 'test') {
+    if (mongoose.connection.readyState !== 1) {
+      return response.status(503).json({
+        error: 'Enquiry storage is temporarily unavailable. Please try again shortly.',
+      })
+    }
+    try {
+      savedInquiry = await Inquiry.create(enquiry)
+    } catch (error) {
+      console.error('Unable to save enquiry:', error)
+      return response.status(503).json({
+        error: 'We could not save your enquiry. Please try again shortly.',
+      })
+    }
+  }
+
+  try {
+    await sendInquiryEmails(enquiry)
     return response.status(201).json({
       success: true,
       message: 'Thanks! A SunNext adviser will contact you shortly.',
@@ -215,9 +266,15 @@ app.post('/api/public/enquiries', async (request, response) => {
   } catch (error) {
     console.error('Unable to send enquiry email:', error)
     return response.status(502).json({
-      error: 'We could not send your enquiry. Please try again shortly.',
+      error: savedInquiry
+        ? `Your enquiry was saved (reference ${savedInquiry.id}), but the email notification could not be sent.`
+        : 'We could not send your enquiry. Please try again shortly.',
     })
   }
+})
+
+app.use('/api', (_request, response) => {
+  response.status(404).json({ error: 'API endpoint not found.' })
 })
 
 if (existsSync(dist)) {
@@ -229,6 +286,9 @@ app.use((error, _request, response, _next) => {
   if (error instanceof SyntaxError && error.status === 400 && 'body' in error) {
     return response.status(400).json({ error: 'Request body must contain valid JSON.' })
   }
+  if (error.status === 413 || error.type === 'entity.too.large') {
+    return response.status(413).json({ error: 'Request body is too large.' })
+  }
   console.error(error)
   return response.status(500).json({ error: 'Unable to process the request.' })
 })
@@ -237,3 +297,10 @@ const port = Number(process.env.PORT) || 3000
 app.listen(port, () => {
   console.log(`SunNext API running at http://localhost:${port}`)
 })
+
+if (process.env.NODE_ENV !== 'test') {
+  mongoose
+    .connect(mongoUri, { serverSelectionTimeoutMS: 5000 })
+    .then(() => console.log('MongoDB connected'))
+    .catch((error) => console.error('MongoDB connection failed:', error.message))
+}
