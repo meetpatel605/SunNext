@@ -16,6 +16,8 @@ import { RouterLink, RouterLinkActive } from '@angular/router'
         @for (service of services; track service.slug) {
           <a [routerLink]="['/', service.slug]" routerLinkActive="active">{{ service.title }}</a>
         }
+        <a routerLink="/rebates" routerLinkActive="active">Rebates</a>
+        <a routerLink="/check-eligibility" routerLinkActive="active">Check eligibility</a>
       </nav>
     </header>
   `,

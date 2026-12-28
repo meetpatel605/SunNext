@@ -173,6 +173,37 @@ const servicesCollection = {
   },
 }
 
+const rebatesPage = {
+  slug: 'rebates',
+  title: 'Make your energy upgrade go further',
+  eyebrow: 'Rebates & eligibility',
+  intro:
+    'Some homes and businesses may qualify for incentives on eligible energy upgrades. What is available depends on your location, property and the current program rules.',
+  benefits: [
+    ['Start with your location', 'Programs and approved products can vary by state, territory and postcode.'],
+    ['Choose an eligible upgrade', 'Solar, batteries, efficient hot water and other upgrades may have different criteria.'],
+    ['Check before you commit', 'Confirm current rules, approved products and installer requirements before making a purchase.'],
+  ],
+  features: [
+    'Solar panels and battery storage',
+    'Efficient heating, cooling and hot water',
+    'LED lighting upgrades',
+  ],
+}
+
+const checkEligibilityPage = {
+  slug: 'check-eligibility',
+  title: 'Check your rebate eligibility',
+  eyebrow: 'A clear first step',
+  intro:
+    'Share a few details about your location, property and planned upgrade. A SunNext adviser can review your answers against programs currently available in your area.',
+  features: [
+    'Tell us where the property is located',
+    'Select your property and upgrade details',
+    'Request a review from a SunNext adviser',
+  ],
+}
+
 app.get('/api/health', (_request, response) => {
   if (process.env.NODE_ENV === 'test') {
     return response.json({ status: 'ok', database: 'test' })
@@ -188,10 +219,14 @@ app.get('/api/public/pages', (request, response) => {
   if (slug === 'home') return response.json(homeCollection)
   if (slug === 'services') return response.json(Object.values(servicesCollection))
   if (servicesCollection[slug]) return response.json(servicesCollection[slug])
+  if (slug === rebatesPage.slug) return response.json(rebatesPage)
+  if (slug === checkEligibilityPage.slug) return response.json(checkEligibilityPage)
   if (!slug) {
     return response.json({
       home: homeCollection,
       services: Object.values(servicesCollection),
+      rebates: rebatesPage,
+      checkEligibility: checkEligibilityPage,
     })
   }
   return response.status(404).json({ error: 'Page not found.' })

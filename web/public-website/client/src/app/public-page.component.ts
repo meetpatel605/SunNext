@@ -1,6 +1,6 @@
 import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core'
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms'
-import { ActivatedRoute } from '@angular/router'
+import { ActivatedRoute, RouterLink } from '@angular/router'
 import { forkJoin } from 'rxjs'
 import {
   ApiService,
@@ -19,6 +19,7 @@ import {
     DialogComponent,
     InputComponent,
     ReactiveFormsModule,
+    RouterLink,
     TableComponent,
   ],
   templateUrl: './public-page.component.html',

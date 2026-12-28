@@ -24,6 +24,33 @@ test('all service routes load API data', async ({ page }) => {
   }
 })
 
+test('rebate information and eligibility review route are available', async ({ page }) => {
+  await page.goto('/rebates')
+  await expect(page.getByRole('heading', { name: 'Make your energy upgrade go further' })).toBeVisible()
+  await expect(page.getByText('Information on this page is general only')).toBeVisible()
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Check eligibility' })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Check your rebate eligibility' })).toBeVisible()
+  await expect(page.getByLabel('Postcode *')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Request eligibility review' })).toBeVisible()
+})
+
+test('eligibility form submits a review request and displays confirmation', async ({ page }) => {
+  await page.goto('/check-eligibility')
+  await page.getByLabel('Name *').fill('Test User')
+  await page.getByLabel('Email *').fill('test@example.com')
+  await page.getByLabel('Postcode *').fill('2000')
+  await page.getByLabel('State or territory *').fill('New South Wales')
+  await page.getByLabel('Property type *').selectOption('House')
+  await page.getByLabel('Are you the property owner? *').selectOption('Owner')
+  await page.getByLabel('Which upgrade are you considering? *').selectOption('Solar Panels')
+  await page.getByLabel('Does the property already have solar? *').selectOption('No')
+  await page.getByRole('button', { name: 'Request eligibility review' }).click()
+  await expect(page.getByRole('status')).toContainText('Your request has been received.')
+})
+
 test('enquiry handles validation, success, and error states', async ({ page }) => {
   await page.goto('/')
 
@@ -90,6 +117,18 @@ test('health, pages, and enquiry API responses are valid', async ({ request }) =
   const missing = await request.get('/api/public/pages?slug=unknown')
   expect(missing.status()).toBe(404)
   await expect(missing.json()).resolves.toEqual({ error: 'Page not found.' })
+
+  const rebates = await request.get('/api/public/pages?slug=rebates')
+  expect(rebates.status()).toBe(200)
+  await expect(rebates.json()).resolves.toMatchObject({
+    slug: 'rebates',
+    title: 'Make your energy upgrade go further',
+    benefits: expect.arrayContaining([expect.arrayContaining(['Start with your location'])]),
+  })
+
+  const eligibility = await request.get('/api/public/pages?slug=check-eligibility')
+  expect(eligibility.status()).toBe(200)
+  await expect(eligibility.json()).resolves.toMatchObject({ slug: 'check-eligibility' })
 
   const missingEndpoint = await request.get('/api/unknown')
   expect(missingEndpoint.status()).toBe(404)

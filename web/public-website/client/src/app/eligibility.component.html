@@ -1,0 +1,114 @@
+@if (loading()) {
+  <p class="state-message" role="status">Loading eligibility information…</p>
+} @else if (loadError()) {
+  <section class="state-message error" role="alert">
+    <h1>We could not load eligibility information</h1>
+    <p>{{ loadError() }}</p>
+  </section>
+} @else if (page(); as currentPage) {
+  <section class="section eligibility-page">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">{{ currentPage.eyebrow }}</p>
+        <h1 class="eligibility-title">{{ currentPage.title }}</h1>
+      </div>
+      <p>{{ currentPage.intro }}</p>
+    </div>
+
+    <div class="eligibility-layout">
+      <aside class="eligibility-guidance">
+        <p class="eyebrow">What to expect</p>
+        <h2>A helpful review, not a guess.</h2>
+        <p>Rebates differ by location and can change. We’ll use your answers to identify what should be checked, then an adviser can confirm current program requirements with you.</p>
+        <ul>
+          @for (feature of currentPage.features ?? []; track feature) {
+            <li>{{ feature }}</li>
+          }
+        </ul>
+        <p class="rebate-disclaimer">
+          This form does not provide an official eligibility decision or guarantee a rebate. Final eligibility is determined by the relevant program administrator.
+        </p>
+      </aside>
+
+      <form class="eligibility-form" [formGroup]="form" (ngSubmit)="submit()">
+        <h2>Tell us about your property</h2>
+        <p>Required fields are marked with *.</p>
+
+        <label class="field" for="eligibility-name">
+          <span>Name *</span>
+          <input id="eligibility-name" formControlName="name" autocomplete="name" required />
+        </label>
+        <label class="field" for="eligibility-email">
+          <span>Email *</span>
+          <input id="eligibility-email" type="email" formControlName="email" autocomplete="email" required />
+        </label>
+        <label class="field" for="eligibility-phone">
+          <span>Phone</span>
+          <input id="eligibility-phone" type="tel" formControlName="phone" autocomplete="tel" />
+        </label>
+        <label class="field" for="eligibility-postcode">
+          <span>Postcode *</span>
+          <input id="eligibility-postcode" formControlName="postcode" autocomplete="postal-code" maxlength="10" required />
+        </label>
+        <label class="field" for="eligibility-region">
+          <span>State or territory *</span>
+          <input id="eligibility-region" formControlName="region" autocomplete="address-level1" required />
+        </label>
+        <label class="field" for="eligibility-property">
+          <span>Property type *</span>
+          <select id="eligibility-property" formControlName="propertyType" required>
+            <option value="">Choose one</option>
+            <option value="House">House</option>
+            <option value="Unit or apartment">Unit or apartment</option>
+            <option value="Business premises">Business premises</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+        <label class="field" for="eligibility-ownership">
+          <span>Are you the property owner? *</span>
+          <select id="eligibility-ownership" formControlName="ownership" required>
+            <option value="">Choose one</option>
+            <option value="Owner">Yes, I own the property</option>
+            <option value="Tenant">No, I rent the property</option>
+            <option value="Representing owner">I am enquiring on behalf of the owner</option>
+          </select>
+        </label>
+        <label class="field" for="eligibility-upgrade">
+          <span>Which upgrade are you considering? *</span>
+          <select id="eligibility-upgrade" formControlName="upgrade" required>
+            <option value="">Choose an upgrade</option>
+            <option value="Solar Panels">Solar Panels</option>
+            <option value="Solar Batteries">Solar Batteries</option>
+            <option value="Smart Air-Conditioning">Smart Air-Conditioning</option>
+            <option value="Hot Water">Hot Water</option>
+            <option value="LED">LED</option>
+            <option value="More than one upgrade">More than one upgrade</option>
+          </select>
+        </label>
+        <label class="field field-wide" for="eligibility-existing-solar">
+          <span>Does the property already have solar? *</span>
+          <select id="eligibility-existing-solar" formControlName="existingSolar" required>
+            <option value="">Choose one</option>
+            <option value="Yes">Yes</option>
+            <option value="No">No</option>
+            <option value="Not sure">Not sure</option>
+          </select>
+        </label>
+
+        <div class="form-actions field-wide">
+          <sn-button type="submit" [disabled]="status() === 'loading'">
+            {{ status() === 'loading' ? 'Sending request…' : 'Request eligibility review' }}
+          </sn-button>
+          @if (status() === 'success') {
+            <p class="eligibility-success" role="status">
+              Your request has been received. A SunNext adviser will review the details and contact you. This is not an approval or guarantee of a rebate.
+            </p>
+          }
+          @if (status() === 'error') {
+            <p class="error" role="alert">{{ submitError() }}</p>
+          }
+        </div>
+      </form>
+    </div>
+  </section>
+}

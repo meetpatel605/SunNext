@@ -71,6 +71,22 @@
     </section>
   }
 
+  @if (currentPage.slug === 'rebates') {
+    <section class="section rebate-cta" data-reveal>
+      <div>
+        <p class="eyebrow">Not sure where to start?</p>
+        <h2>Get a first look at your options</h2>
+        <p>Rebate availability and eligibility can change. Share your details and our team can review current options for your area.</p>
+      </div>
+      <a class="button button-primary" routerLink="/check-eligibility">
+        Check eligibility <span aria-hidden="true">→</span>
+      </a>
+      <p class="rebate-disclaimer">
+        Information on this page is general only and is not a rebate approval or guarantee. Confirm eligibility and program conditions with the relevant program administrator before proceeding.
+      </p>
+    </section>
+  }
+
   @if (currentPage.slug === 'home') {
     <section class="section" id="services" data-reveal>
       <div class="section-heading">
