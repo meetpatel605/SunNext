@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently \"npm --prefix client start -- --host 0.0.0.0\" \"node --watch server.mjs\"",
+    "dev": "concurrently \"npm --prefix client run dev -- --host 0.0.0.0\" \"node --watch server/server.js\"",
     "build": "npm --prefix client run build",
-    "lint": "oxlint server.mjs",
-    "start": "npm run build && node server.mjs",
+    "lint": "node --check server/server.js",
+    "start": "npm run build && node server/server.js",
     "test": "playwright test"
   },
   "dependencies": {
@@ -17,23 +17,9 @@
     "nodemailer": "^10.6.7"
   },
   "devDependencies": {
-    "@angular/build": "^22.3.2",
-    "@angular/cli": "^22.3.2",
-    "@angular/common": "^22.3.0",
-    "@angular/compiler": "^22.3.0",
-    "@angular/compiler-cli": "^22.3.0",
-    "@angular/core": "^22.3.0",
-    "@angular/forms": "^22.3.0",
-    "@angular/platform-browser": "^22.3.0",
-    "@angular/router": "^22.3.0",
     "@playwright/test": "^1.55.0",
-    "@types/node": "^26.6.6",
     "concurrently": "^9.2.1",
-    "jsdom": "^31.0.0",
-    "oxlint": "^1.94.0",
-    "rxjs": "~7.8.0",
-    "tslib": "^2.3.0",
-    "typescript": "~6.0.2",
-    "vitest": "^5.0.0"
+    "@vitejs/plugin-react": "^5.0.4",
+    "vite": "^7.1.9"
   }
 }
